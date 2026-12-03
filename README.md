@@ -17,6 +17,18 @@ npm run dev            # API on :4000, web app on :5173
 
 Open http://localhost:5173 (Vite picks the next free port if 5173 is taken).
 
+### Using a real LLM
+
+The app works offline with the mock planner. To use a real model, set these in `.env` and restart `npm run dev`:
+
+```bash
+LLM_BASE_URL=https://api.bazaarlink.ai/v1   # any OpenAI-compatible /chat/completions endpoint
+LLM_API_KEY=<your key>
+LLM_MODEL=qwen/qwen3.7-flash
+```
+
+With `AI_PROVIDER=auto` (the default), the LLM is used whenever a key and model are present. The header badge shows the active planner (for example `AI: llm:qwen/qwen3.7-flash (fallback: mock)`), and "Show generated query" shows which planner produced each answer.
+
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Run API (tsx watch) and client (Vite) together |
@@ -32,7 +44,7 @@ banking-data-analyst/
 ├── shared/   @bda/shared – API contract types + value formatting used by both sides
 ├── server/   Express + better-sqlite3 API
 │   └── src/
-│       ├── ai/          QueryPlanner interface + rule-based mock planner
+│       ├── ai/          QueryPlanner interface, LLM planner (OpenAI-compatible), mock planner, fallback
 │       ├── catalog/     Semantic catalog: the allowlist of datasets, metrics, dimensions, joins
 │       ├── query/       planSchema (Zod) → planValidator → sqlCompiler → executor
 │       ├── services/    chatService (orchestration) + resultFormatter (answer text, chart data)
@@ -57,6 +69,15 @@ question ─► Zod request validation ─► QueryPlanner (mock / LLM) ─► c
 ```
 
 **Key design decision: the AI never writes SQL.** The planner only produces a small JSON plan (`dataset`, `metrics`, `dimensions`, `filters`, `sort`, `limit`, `visualization`) that references catalog identifiers. The server validates the plan against the semantic catalog and builds the SQL itself from fixed fragments. All values go in as bound parameters. Swapping the mock for a real LLM changes only the planner; the safety guarantees stay the same.
+
+### LLM planner
+
+- `server/src/ai/catalogPrompt.ts` generates the system prompt **from the semantic catalog**, so the model only sees identifiers the validator accepts, plus output rules and few-shot examples.
+- `server/src/ai/llmPlanner.ts` calls `POST {LLM_BASE_URL}/chat/completions` with `temperature: 0` and a timeout. It strips `<think>` tags and markdown fences, then parses the JSON response (`{"kind":"plan",...}` or `{"kind":"unsupported","reason":...}`).
+- **Self-repair:** if the plan fails validation, the validator's error messages are sent back to the model once so it can correct itself.
+- **Graceful degradation:** `fallbackPlanner.ts` switches to the mock planner if the LLM times out, returns an HTTP error or produces unusable output, so the user still gets an answer.
+- The chat service **re-validates every plan**, whichever planner produced it. A prompt-injected or hallucinated plan cannot reach the database.
+- The answer text is generated from the actual query results, not by the model, so the numbers can't be hallucinated.
 
 Defence in depth for database access:
 1. Strict Zod schema (unknown keys rejected, identifiers restricted to `[a-z0-9_]`).
@@ -102,23 +123,25 @@ The seed uses a fixed-seed PRNG, so data and test expectations are reproducible.
 
 - All data is synthetic; currency is INR; dates are stored as ISO strings.
 - English-language questions; one question per request (no conversational memory or follow-ups like "and for SME?").
-- The mock planner stands in for an LLM to keep the app deterministic and runnable without API keys.
+- A real LLM (any OpenAI-compatible endpoint) is used when configured; the mock planner keeps the app runnable and deterministic without API keys and serves as the fallback.
 - Single-user/demo deployment: no authentication.
 
 ## Completed functionality
 
 - Chat UI with suggested questions, loading state, clear conversation and an "API unreachable" banner.
 - Natural language → dataset selection → validated plan → parameterised SQL → execution.
+- Real LLM planner (OpenAI-compatible, e.g. BazaarLink + Qwen) with a catalog-generated prompt, a self-repair retry, and automatic fallback to the mock planner.
 - Text answers, KPI cards, tables, bar charts and line charts (including multi-series pivots), with a view switcher.
 - Copy answer, copy data as CSV (with formula-injection protection) or JSON, and copy the visual as PNG (falls back to download).
 - Generated SQL and parameters shown for transparency.
 - Graceful handling of empty, oversized, malformed, off-topic and write-intent questions, planner failures and query failures.
 - Helmet headers, restricted CORS, rate limiting, 10 KB body limit, request ids, no stack traces in responses.
-- 25 automated tests, including an integration test where a compromised planner attempts SQL injection.
+- 30 automated tests, including an integration test where a compromised planner attempts SQL injection, and LLM planner tests against a stubbed HTTP endpoint (no key needed).
 
 ## Known limitations
 
-- The mock planner is keyword-based: unusual phrasing, synonyms, relative dates ("last quarter") and multi-step questions are not understood.
+- The mock planner is keyword-based: unusual phrasing, synonyms, relative dates ("last quarter") and multi-step questions are not understood. The LLM planner handles these much better, but its quality depends on the chosen model, and it adds latency (one or two API calls per question).
+- There's no automated evaluation suite measuring LLM plan accuracy yet.
 - Only aggregates defined in the catalog can be answered (no ad-hoc calculations or row-level drill-downs).
 - No conversation context, auth, persistence of chat history, or user-level data permissions.
 - The server runs TypeScript via `tsx` rather than a compiled build.
@@ -126,7 +149,7 @@ The seed uses a fixed-seed PRNG, so data and test expectations are reproducible.
 
 ## Productionising
 
-- **LLM planner:** add an `LlmQueryPlanner` (OpenAI/Anthropic/Azure OpenAI) using structured/JSON-schema output generated from `queryPlanSchema`, with the catalog description as context. Keep the mock as a fallback and as a regression-test oracle; add an evaluation suite of question → expected-plan pairs.
+- **LLM planner:** use provider-native structured output (a JSON schema generated from `queryPlanSchema`) where supported; add an evaluation suite of question → expected-plan pairs run in CI; and add token and cost monitoring, response caching, and a circuit breaker around the provider.
 - **Data:** PostgreSQL / SQL Server read replica, a dedicated read-only DB role, statement timeouts, row-level security per user/branch, and a curated reporting schema or views behind the catalog.
 - **Security:** SSO/OAuth with role-based dataset access, secrets in a vault, a WAF, PII masking in results and logs, and prompt-injection screening on questions.
 - **Operations:** structured logging (pino) with request ids, an audit trail of question → plan → SQL → row count, metrics and tracing (OpenTelemetry), result caching, Docker images, CI running typecheck + tests + lint, and IaC-based deployment.
@@ -138,6 +161,6 @@ The seed uses a fixed-seed PRNG, so data and test expectations are reproducible.
 - **Decisions I made:**
   - Chose this assignment (Conversational Data Analyst) and the stack: React + Vite, Express, SQLite, Recharts, npm workspaces with a shared types package.
   - Reviewed the AI-proposed architecture before any code was written and approved the **structured query plan + semantic catalog** approach instead of letting the AI generate raw SQL, as the control the brief asks for.
-  - Chose a deterministic **mock AI** behind a `QueryPlanner` interface so the solution runs without keys while staying LLM-ready.
+  - Chose a deterministic **mock AI** behind a `QueryPlanner` interface so the solution runs without keys, then added a **real LLM** (BazaarLink, Qwen) behind the same interface, with fallback to the mock.
   - Defined the safety layers (read-only connection, allowlist, parameterisation, row cap) and the error/response contract.
   - Verified behaviour manually in the browser and through the automated tests, including the SQL-injection scenario.
