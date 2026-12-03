@@ -26,13 +26,23 @@ export function createChatService({ db, planner, maxRows }: ChatServiceDeps) {
       }
 
       if (outcome.kind === 'unsupported') {
+        if (outcome.fallbackReason) {
+          throw Errors.aiUnavailable(
+            `${outcome.fallbackReason}, and the offline planner couldn't interpret this question. Please try again in about 30 seconds, or use one of the suggested questions.`,
+            [...EXAMPLE_QUESTIONS],
+          );
+        }
         throw Errors.unsupportedQuestion(outcome.reason, [...EXAMPLE_QUESTIONS]);
       }
 
       const plan = validatePlan(outcome.plan, maxRows);
       const query = compileQuery(plan);
       const rows = executeQuery(db, query);
-      return formatResult(question, plan, query, rows, outcome.plannedBy ?? planner.name);
+      const result = formatResult(question, plan, query, rows, outcome.plannedBy ?? planner.name);
+      if (outcome.fallbackReason) {
+        result.notice = `${outcome.fallbackReason}, so this was answered by the offline keyword planner and may be less accurate. Retry shortly for an AI answer.`;
+      }
+      return result;
     },
   };
 }

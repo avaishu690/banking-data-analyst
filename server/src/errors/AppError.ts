@@ -32,6 +32,8 @@ export const Errors = {
     new AppError('INVALID_PLAN', 'The generated query plan was rejected by the safety validator.', 422, { details }),
   queryFailed: (cause: unknown) =>
     new AppError('QUERY_FAILED', 'The query could not be executed. Please try rephrasing your question.', 500, { cause }),
+  aiUnavailable: (message: string, suggestions: string[]) =>
+    new AppError('AI_PROVIDER_ERROR', message, 503, { suggestions }),
   aiProvider: (cause: unknown) =>
     new AppError('AI_PROVIDER_ERROR', 'The AI planner is currently unavailable. Please try again shortly.', 502, { cause }),
 };

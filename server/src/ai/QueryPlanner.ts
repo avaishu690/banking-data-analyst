@@ -9,6 +9,8 @@ export type PlannerOutcome = (
 ) & {
   /** Which concrete planner produced the outcome, when a composite planner is used. */
   plannedBy?: string;
+  /** User-facing reason the primary planner was bypassed, when a fallback produced the outcome. */
+  fallbackReason?: string;
 };
 
 export interface QueryPlanner {

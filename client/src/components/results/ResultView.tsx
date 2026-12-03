@@ -27,6 +27,7 @@ export function ResultView({ result }: { result: ChatResult }) {
 
   return (
     <div className="result">
+      {result.notice && <p className="notice">{result.notice}</p>}
       <p className="answer">{result.answer}</p>
 
       {views.length > 1 && (

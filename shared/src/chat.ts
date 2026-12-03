@@ -52,6 +52,8 @@ export interface ChatResult {
   truncated: boolean;
   /** Planner that produced the query plan, e.g. "mock" or "llm:qwen/qwen3.7-flash". */
   planner: string;
+  /** Shown to the user when the answer was produced in a degraded mode (e.g. AI fallback). */
+  notice?: string;
 }
 
 export interface DatasetInfo {

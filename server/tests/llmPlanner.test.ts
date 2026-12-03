@@ -50,19 +50,34 @@ describe('LLM planner', () => {
     expect(retryMessages.at(-1).content).toMatch(/rejected/);
   });
 
-  it('throws on HTTP errors so the caller can fall back', async () => {
+  it('throws on non-retryable HTTP errors without retrying', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response('unauthorised', { status: 401 }));
     await expect(createLlmPlanner({ ...config, fetchImpl }).plan('anything')).rejects.toThrow(/HTTP 401/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to the mock planner when the LLM fails', async () => {
-    const fetchImpl = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
-    const planner = createFallbackPlanner(createLlmPlanner({ ...config, fetchImpl }), mockPlanner);
+  it('retries when the provider is rate limited, then succeeds', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('capacity full', { status: 429 }))
+      .mockResolvedValueOnce(completion(JSON.stringify(VALID_PLAN)));
+    const planner = createLlmPlanner({ ...config, fetchImpl, retryDelaysMs: [0] });
+
+    expect(await planner.plan('rejection rate by branch')).toEqual(VALID_PLAN);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to the mock planner with a user-facing reason when rate limits persist', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchImpl = vi.fn().mockImplementation(async () => new Response('capacity full', { status: 429 }));
+    const planner = createFallbackPlanner(createLlmPlanner({ ...config, fetchImpl, retryDelaysMs: [0, 0] }), mockPlanner);
 
     const outcome = await planner.plan('Which branches have the highest rejection rate?');
 
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(outcome.kind).toBe('plan');
     expect(outcome.plannedBy).toBe('mock');
+    expect(outcome.fallbackReason).toMatch(/rate limit/);
   });
 });
