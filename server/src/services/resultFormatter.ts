@@ -134,7 +134,7 @@ function describeRows(plan: ValidatedPlan, dataset: DatasetDef, rows: DataRow[])
     const [first, second, third] = rows;
     const extremes = ascending ? 'lowest' : 'highest';
     const followers = [second, third].filter((r): r is DataRow => r !== undefined).map((r) => `${label(r)} (${fmt(r)})`);
-    return `${label(first!)} has the ${extremes} ${metric.label.toLowerCase()} at ${fmt(first)}${suffix}${
+    return `${label(first!)} ranks ${extremes} for ${metric.label.toLowerCase()} at ${fmt(first)}${suffix}${
       followers.length ? `, followed by ${followers.join(' and ')}` : ''
     }. ${rows.length} ${dimLabel} values shown.`;
   }

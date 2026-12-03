@@ -115,6 +115,9 @@ export function buildMockPlan(question: string): PlannerOutcome {
   if (dataset === 'onboarding' && metric === 'application_count' && !dimensions.includes('status') && has(/\bpending\b/)) {
     filters.push({ field: 'status', op: 'eq', value: 'PENDING' });
   }
+  if (dimensions.includes('rejection_reason')) {
+    filters.push({ field: 'status', op: 'eq', value: 'REJECTED' });
+  }
 
   const plan: QueryPlan = { dataset, metrics: [metric], dimensions, filters };
 
