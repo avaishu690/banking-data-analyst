@@ -136,7 +136,7 @@ The seed uses a fixed-seed PRNG, so data and test expectations are reproducible.
 - Generated SQL and parameters shown for transparency.
 - Graceful handling of empty, oversized, malformed, off-topic and write-intent questions, planner failures and query failures.
 - Helmet headers, restricted CORS, rate limiting, 10 KB body limit, request ids, no stack traces in responses.
-- 30 automated tests, including an integration test where a compromised planner attempts SQL injection, and LLM planner tests against a stubbed HTTP endpoint (no key needed).
+- 32 automated tests, including an integration test where a compromised planner attempts SQL injection, and LLM planner tests against a stubbed HTTP endpoint (no key needed).
 
 ## Known limitations
 
