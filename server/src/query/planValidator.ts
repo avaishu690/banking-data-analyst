@@ -20,7 +20,16 @@ export function validatePlan(raw: unknown, maxRows: number): ValidatedPlan {
   if (new Set(plan.dimensions).size !== plan.dimensions.length) problems.push('dimensions: duplicate entries');
 
   for (const metric of plan.metrics) {
-    if (!dataset.metrics[metric]) problems.push(`metrics: "${metric}" is not available on ${dataset.id}`);
+    const def = dataset.metrics[metric];
+    if (!def) {
+      problems.push(`metrics: "${metric}" is not available on ${dataset.id}`);
+      continue;
+    }
+    for (const filter of plan.filters) {
+      if (def.disallowFiltersOn?.includes(filter.field)) {
+        problems.push(`filters.${filter.field}: cannot filter on ${filter.field} when using ${metric} (the rate is already computed across all statuses)`);
+      }
+    }
   }
   for (const dim of plan.dimensions) {
     const def = dataset.dimensions[dim];

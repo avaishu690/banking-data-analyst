@@ -64,6 +64,16 @@ describe('validatePlan', () => {
     expect(details).toHaveLength(3);
   });
 
+  it('rejects filters that make a rate metric meaningless', () => {
+    const details = rejectionDetails({
+      dataset: 'onboarding',
+      metrics: ['rejection_rate'],
+      dimensions: ['branch'],
+      filters: [{ field: 'status', op: 'eq', value: 'REJECTED' }],
+    });
+    expect(details.join()).toMatch(/cannot filter on status/);
+  });
+
   it('rejects limits above the configured maximum and sorting by unselected fields', () => {
     const details = rejectionDetails({
       dataset: 'transactions',

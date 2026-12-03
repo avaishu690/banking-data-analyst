@@ -33,6 +33,8 @@ export interface MetricDef {
   label: string;
   expr: string;
   format: ValueFormat;
+  /** Dimensions that must not be filtered when this metric is used (they would make it meaningless). */
+  disallowFiltersOn?: string[];
 }
 
 export interface DatasetDef {
@@ -78,8 +80,8 @@ export const CATALOG: Record<DatasetId, DatasetDef> = {
       application_count: { label: 'Applications', expr: 'COUNT(*)', format: 'number' },
       approved_count: { label: 'Approved applications', expr: "SUM(CASE WHEN a.status = 'APPROVED' THEN 1 ELSE 0 END)", format: 'number' },
       rejected_count: { label: 'Rejected applications', expr: "SUM(CASE WHEN a.status = 'REJECTED' THEN 1 ELSE 0 END)", format: 'number' },
-      rejection_rate: { label: 'Rejection rate', expr: rate('a', "status = 'REJECTED'"), format: 'percent' },
-      approval_rate: { label: 'Approval rate', expr: rate('a', "status = 'APPROVED'"), format: 'percent' },
+      rejection_rate: { label: 'Rejection rate', expr: rate('a', "status = 'REJECTED'"), format: 'percent', disallowFiltersOn: ['status', 'rejection_reason'] },
+      approval_rate: { label: 'Approval rate', expr: rate('a', "status = 'APPROVED'"), format: 'percent', disallowFiltersOn: ['status', 'rejection_reason'] },
     },
   },
 
