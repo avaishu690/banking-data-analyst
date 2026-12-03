@@ -32,7 +32,7 @@ export function createChatService({ db, planner, maxRows }: ChatServiceDeps) {
       const plan = validatePlan(outcome.plan, maxRows);
       const query = compileQuery(plan);
       const rows = executeQuery(db, query);
-      return formatResult(question, plan, query, rows);
+      return formatResult(question, plan, query, rows, outcome.plannedBy ?? planner.name);
     },
   };
 }

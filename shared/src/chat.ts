@@ -50,6 +50,8 @@ export interface ChatResult {
     params: (string | number)[];
   };
   truncated: boolean;
+  /** Planner that produced the query plan, e.g. "mock" or "llm:qwen/qwen3.7-flash". */
+  planner: string;
 }
 
 export interface DatasetInfo {
@@ -63,4 +65,5 @@ export interface DatasetInfo {
 export interface DatasetsResponse {
   datasets: DatasetInfo[];
   exampleQuestions: string[];
+  planner: string;
 }

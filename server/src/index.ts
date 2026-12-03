@@ -13,7 +13,7 @@ if (!existsSync(config.dbPath)) {
 
 // The API only ever reads; opening read-only makes writes impossible at the driver level.
 const db = new Database(config.dbPath, { readonly: true, fileMustExist: true });
-const planner = createPlanner(config.aiProvider);
+const planner = createPlanner(config);
 const app = createApp({ db, planner, config });
 
 const server = app.listen(config.port, () => {

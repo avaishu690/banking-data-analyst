@@ -56,7 +56,7 @@ export function ResultView({ result }: { result: ChatResult }) {
       </button>
       {showSql && (
         <pre className="sql">
-          {`-- dataset: ${result.query.dataset}\n${result.query.sql}\n-- params: ${JSON.stringify(result.query.params)}`}
+          {`-- planned by: ${result.planner}\n-- dataset: ${result.query.dataset}\n${result.query.sql}\n-- params: ${JSON.stringify(result.query.params)}`}
         </pre>
       )}
     </div>

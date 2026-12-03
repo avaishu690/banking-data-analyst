@@ -3,9 +3,13 @@
  * Output is deliberately typed as `unknown`: whatever a planner (mock or LLM) returns
  * is untrusted and must pass `validatePlan` before it can reach the database.
  */
-export type PlannerOutcome =
+export type PlannerOutcome = (
   | { kind: 'plan'; plan: unknown }
-  | { kind: 'unsupported'; reason: string };
+  | { kind: 'unsupported'; reason: string }
+) & {
+  /** Which concrete planner produced the outcome, when a composite planner is used. */
+  plannedBy?: string;
+};
 
 export interface QueryPlanner {
   readonly name: string;

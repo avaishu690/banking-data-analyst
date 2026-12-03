@@ -13,7 +13,13 @@ import type { CompiledQuery } from '../query/sqlCompiler';
 
 const MAX_CHART_SERIES = 12;
 
-export function formatResult(question: string, plan: ValidatedPlan, query: CompiledQuery, rows: DataRow[]): ChatResult {
+export function formatResult(
+  question: string,
+  plan: ValidatedPlan,
+  query: CompiledQuery,
+  rows: DataRow[],
+  planner: string,
+): ChatResult {
   const dataset = CATALOG[plan.dataset];
   const columns: ColumnDef[] = [
     ...plan.dimensions.map((id) => ({ key: id, label: dataset.dimensions[id]!.label, type: 'string' as const, format: 'text' as const })),
@@ -21,6 +27,7 @@ export function formatResult(question: string, plan: ValidatedPlan, query: Compi
   ];
   const base = {
     question,
+    planner,
     columns,
     rows,
     query: { dataset: dataset.id, sql: query.sql, params: query.params },

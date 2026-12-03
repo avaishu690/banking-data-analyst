@@ -38,7 +38,7 @@ export function createApp({ db, planner, config }: AppDeps): Express {
   );
 
   const chatService = createChatService({ db, planner, maxRows: config.maxRows });
-  app.use('/api', metaRoutes(db));
+  app.use('/api', metaRoutes(db, planner.name));
   app.use('/api', chatRoutes(chatService));
 
   app.use(notFoundHandler);

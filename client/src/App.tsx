@@ -12,18 +12,26 @@ const FALLBACK_EXAMPLES = [
 export function App() {
   const [examples, setExamples] = useState<string[]>(FALLBACK_EXAMPLES);
   const [apiDown, setApiDown] = useState(false);
+  const [planner, setPlanner] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDatasets().then((res) => {
-      if (res.success) setExamples(res.data.exampleQuestions);
-      else setApiDown(true);
+      if (res.success) {
+        setExamples(res.data.exampleQuestions);
+        setPlanner(res.data.planner);
+      } else {
+        setApiDown(true);
+      }
     });
   }, []);
 
   return (
     <div className="app">
       <header>
-        <h1>Conversational Data Analyst</h1>
+        <div className="title-row">
+          <h1>Conversational Data Analyst</h1>
+          {planner && <span className="badge" title="Query planner">AI: {planner}</span>}
+        </div>
         <p>Natural-language questions over synthetic banking data</p>
       </header>
       {apiDown && <div className="banner">The API is unreachable. Start the server with <code>npm run dev</code>.</div>}
