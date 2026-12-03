@@ -1,0 +1,22 @@
+{
+  "name": "banking-data-analyst",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Conversational data analyst over synthetic banking data",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "db:seed": "npm run db:seed -w server",
+    "test": "npm run test -w server && npm run test -w client",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
+    "build": "npm run build -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^7.0.2"
+  }
+}
